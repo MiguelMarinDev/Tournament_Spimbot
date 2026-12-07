@@ -75,8 +75,85 @@ main:
 
     # YOUR CODE GOES HERE
 
+
 loop:
+    jal puzzle_chain
     j       loop
+
+puzzle_chain:
+    sub     $sp, $sp, 4
+    sw      $ra, 0($sp)
+
+    jal     request_puzzle
+    move    $a0, $v0
+    jal     solve_puzzle
+
+    lw      $ra, 0($sp)
+    add     $sp, $sp, 4
+
+    jr      $ra
+
+request_puzzle:
+    la      $t0, puzzle_received
+    sb      $zero, 0($t0)               # Puzzle Recieved = false
+    la      $t0, puzzle
+    sw      $t0, REQUEST_PUZZLE
+
+    la      $t0, num_puzzles_requested  # int puzzle_num = num_puzzles_requested;
+                                        # num_puzzles_requested++;
+    lw      $t1, 0($t0)    
+    addi    $t1, $t1, 1
+    sw      $t1, 0($t0)
+    sub     $t1, $t1, 1
+
+    la      $t0, puzzle_received
+not_recieved:
+    lb      $t2, 0($t0)
+    beq     $t2, $zero, not_recieved 
+
+    move    $v0, $t1
+
+    jr      $ra
+
+solve_puzzle:
+    sub     $sp, $sp, 8
+    sw      $ra, 0($sp)
+    sw      $s0, 4($sp)
+
+    move    $s0, $a0
+
+    la      $t0, puzzle
+    lw      $t1, 0($t0)                 # $t1 = num_rows
+    lw      $t2, 4($t0)                 # $t2 = num_cols
+    la      $t0, solution
+    move    $a0, $t1
+    move    $a1, $t2
+    move    $a2, $t0
+    jal     zero_board
+
+    la      $t0, puzzle
+    la      $t1, solution
+    move    $a0, $t0
+    move    $a1, $t1
+    li      $a2, 0
+    li      $a3, 0
+    jal     solve
+    move    $t0, $v0                    # $t0 = got_sol
+
+    sw      $s0, CURRENT_PUZZLE
+
+    la      $t1, solution
+    sw      $t1, SUBMIT_SOLUTION
+
+    lw      $t1, MMIO_STATUS
+    seq     $t1, $t1, $zero
+    and     $v0, $t0, $t1
+
+    lw      $ra, 0($sp)
+    lw      $s0, 4($sp)
+    add     $sp, $sp, 8
+
+    jr $ra
 
 ### interrupt handler
 .kdata
