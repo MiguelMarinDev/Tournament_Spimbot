@@ -87,6 +87,11 @@ loop:
     jal     puzzle_chain
     j       loop
 
+brain_init:
+    # Code to run before movement
+    
+    jr      $ra
+
 puzzle_limit: 
     j       puzzle_limit
 
