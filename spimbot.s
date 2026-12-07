@@ -77,7 +77,7 @@ main:
 
     # YOUR CODE GOES HERE
 
-    # jal     brain_init
+    jal     brain_init
     # runs in timer interrupt
     lw      $t0, TIMER 
     add     $t0, $t0, 200 
@@ -89,14 +89,12 @@ loop:
     jal     puzzle_chain
     j       loop
 
-brain_init:
-    # Code to run before movement
-
-
 puzzle_limit: 
     j       puzzle_limit
 
 puzzle_chain:
+    sub     $sp, $sp, 4 
+    sw      $ra, 0($sp) 
 
     la      $t3, puzzle_received
     sb      $zero, 0($t3)               # Puzzle Recieved = false
@@ -116,7 +114,11 @@ not_recieved:
     move    $a0, $t1
     jal     solve_puzzle
 
+    lw      $ra, 0($sp) 
+    add     $sp, $sp, 4
+
     jr      $ra
+
 
 solve_puzzle:
     sub     $sp, $sp, 8
@@ -662,6 +664,8 @@ get_tile:
     jr      $ra
 
 test_map:
+    # Temp holder 
+    jr      $ra 
     
 ### spots enemy trails while driving, then stops to smudge them (hopefully this works) 
 
@@ -953,4 +957,230 @@ pd_keep:
 pd_clear:
     sw      $zero, plan_kind
     jr      $ra
+
+.text 
+# Code to run before movement
+brain_init: 
+    lw      $t0, BASE_LOCATION 
+    srl     $t1, $t0, 16 
+    andi    $t2, $t0, 0xffff
+    sw      $t1, cur_x 
+    sw      $t2, cur_y 
+    div     $t1, $t1, 10 
+    div     $t2, $t2, 10 
+    sw      $t1, base_tx 
+    sw      $t2, base_ty
+    sub     $t3, $t1, 1 
+    sw      $t3, rx0 
+
+    add     $t3, $t1, 1 
+    sw      $t3, rx1 
+
+    sub     $t3, $t2, 1 
+    sw      $t3, ry0
+
+    add     $t3, $t2, 1
+    sw      $t3, ry1 
+
+    lw      $t0, BASE_OTHER_LOCATION
+    srl     $t1, $t0, 16 
+    andi    $t2, $t0, 0xffff
+    div     $t1, $t1, 10 
+    div     $t2, $t2, 10 
+    sw      $t1, obase_tx 
+    sw      $t2, obase_ty  
+
+    li      $t0, 1 
+    sw      $t0, synced 
+    sw      $zero, drive_on 
+    sw      $zero, plan_kind 
+    li      $t0, MAX_TRAIL 
+    sw      $t0, max_trail 
+    li      $t0, WAIT_CYCLES
+
+    sw      $t0, wait_now 
+    li      $t0, WATCH 
+    sw      $t0, watch_now 
+    li      $t0, SWING 
+    sw      $t0, swing_now 
+    li      $t0, 0 
+
+bi_ct: 
+    andi    $t1, $t0, 3 
+    li      $t2, 0 
+    beq     $t1, 1, bi_ct_set 
+    andi    $t3, $t0, 0x10 
+    bne     $t3, $zero, bi_ct_set
+    andi    $t3, $t0, 0x23
+    beq     $t3, 0x22, bi_ct_set
+    li      $t2, 1 
+    bne     $t1, 2, bi_ct_set
+    li      $t2, 1025
+
+bi_ct_set: 
+    sll     $t3, $t0, 2
+    sw      $t2, ctab($t3)
+
+    # path search: is this byte blocked in each mode
+
+    la      $t4, modetab
+    add     $t4, $t4, $t0
+    andi    $t3, $t0, 0x0c
+    
+    sne     $t5, $t1, 1
+    sb      $t5, 0($t4)
+    
+    sb      $zero, 256($t4)
+    sb      $zero, 768($t4)
+    
+    seq     $t5, $t3, 4
+    sb      $t5, 512($t4)
+    sb      $t5, 1280($t4)
+
+    # far -> our land or the enemy trail
+
+    li      $t5, 0
+    beq     $t1, 1, bi_far
+    beq     $t3, 8, bi_far
+    li      $t5, 1
+
+bi_far:
+    sb      $t5, 1024($t4)
+    addi    $t0, $t0, 1
+    blt     $t0, 256, bi_ct
+
+    # the padded path map starts all blocked
+
+    la      $t0, ppas
+    li      $t1, 1
+    li      $t2, 0
+
+bi_pp: 
+    sb      $t1, 0($t0) 
+    addi    $t0, $t0, 1 
+    addi    $t2, $t2, 1 
+    blt     $t2, 1024, bi_pp 
+    jr      $ra 
+
+# awesome name am i right T_T 
+brain_timer:
+    sub     $sp, $sp, 4 
+    sw      $ra, 0($sp) 
+    lw      $t0, drive_on 
+    beq     $t0, $zero, bt_plan 
+    jal     steer_step 
+    j       bt_ret 
+
+bt_plan:
+    jal     brain_plan 
+
+bt_ret: 
+    lw      $ra, 0($sp) 
+    add     $sp, $sp, 4
+    jr      $ra 
+
+brain_cancel: 
+    lw      $t3, VELOCITY
+    sw      $zero, VELOCITY
+    sw      $zero, drive_on
+    sw      $zero, plan_kind 
+
+    seq     $t0, $t3, $zero
+    sw      $t0, synced
+    lw      $t0, BASE_LOCATION 
+    srl     $t1, $t0, 16 
+    andi    $t2, $t0, 0xffff
+    sw      $t1, cur_x 
+    sw      $t2, cur_y 
+    lw      $t0, LAST_TRAIL_CANCEL_REASON
+    beq     $t0, 3, bc_shrink 
+    beq     $t0, 4, bc_shrink
+    j       bc_timer
+
+bc_shrink: 
+    lw      $t1, OTHER_X
+    blt     $t1, $zero, bc_nod 
+    lw      $t2, danger_i 
+    addi    $t3, $t2, 4
+    andi    $t3, $t3, 12
+    sw      $t3, danger_i
+    div     $t1, $t1, 10 
+    sw      $t1, danger_x($t2) 
+    lw      $t1, OTHER_Y
+    div     $t1, $t1, 10
+    sw      $t1, danger_y($t2) 
+    li      $t1, DANGER_LOOP 
+    sw      $t1, danger_n 
+
+bc_nod: 
+    li      $t1, CARE_LOOPS 
+    sw      $t1, careful 
+    bne     $t0, 3, bc_size 
+    lw      $t1, smudges 
+    addi    $t1, $t1, 1 
+    sw      $t1, smudges 
+    blt     $t1, CALM_AFTER, bc_size 
+    sw      $zero, watch_now 
+    sw      $zero, swing_now 
+    li      $t1, CARE_CALM
+    beq     $t1, $zero, bc_size 
+    li      $t1, 1000 
+    sw      $t1, careful 
+
+bc_size: 
+    lw      $t1, max_trail
+    mul     $t1, $t1, 3 
+    div     $t1, $t1, 4 
+    bge     $t1, MIN_TRAIL, bc_keep 
+    li      $t1, MIN_TRAIL 
+
+bc_keep: 
+    sw      $t1, max_trail 
+
+bc_timer: 
+    lw      $t0, TIMER 
+    add     $t0, $t0, 100 
+    sw      $t0, TIMER 
+    jr      $ra 
+
+brain_bonk:
+    lw      $t0, drive_on
+    beq     $t0, $zero, bb_ret
+    
+    lw      $t0, VELOCITY
+    bne     $t0, $zero, bb_ret
+    sw      $zero, VELOCITY
+    sw      $zero, drive_on
+    
+    lw      $t0, synced
+    beq     $t0, $zero, bb_desync
+    lw      $t0, OTHER_X
+    blt     $t0, $zero, bb_wall
+    lw      $t1, BOT_X
+    sub     $t0, $t0, $t1
+    abs     $t0, $t0
+    lw      $t1, OTHER_Y
+    lw      $t2, BOT_Y
+    sub     $t1, $t1, $t2
+    abs     $t1, $t1
+    add     $t0, $t0, $t1
+    blt     $t0, 20, bb_desync
+
+bb_wall:
+    lw      $t0, wall_bonks
+    addi    $t0, $t0, 1
+    sw      $t0, wall_bonks
+    blt     $t0, 2, bb_desync
+    li      $t0, 1
+    sw      $t0, halo_always
+
+bb_desync:
+    sw      $zero, synced
+    lw      $t0, TIMER
+    add     $t0, $t0, 3000
+    sw      $t0, TIMER
+
+bb_ret:
+    jr      $ra
+
 
