@@ -77,7 +77,7 @@ main:
 
     # YOUR CODE GOES HERE
 
-    jal     brain_init
+    # jal     brain_init
     # runs in timer interrupt
     lw      $t0, TIMER 
     add     $t0, $t0, 200 
@@ -97,37 +97,24 @@ puzzle_limit:
     j       puzzle_limit
 
 puzzle_chain:
-    sub     $sp, $sp, 4
-    sw      $ra, 0($sp)
 
-    jal     request_puzzle
-    move    $a0, $v0
-    jal     solve_puzzle
-
-    lw      $ra, 0($sp)
-    add     $sp, $sp, 4
-
-    jr      $ra
-
-request_puzzle:
-    la      $t0, puzzle_received
-    sb      $zero, 0($t0)               # Puzzle Recieved = false
+    la      $t3, puzzle_received
+    sb      $zero, 0($t3)               # Puzzle Recieved = false
     la      $t0, puzzle
     sw      $t0, REQUEST_PUZZLE
 
-    la      $t0, num_puzzles_requested  # int puzzle_num = num_puzzles_requested;
+    la      $t5, num_puzzles_requested  # int puzzle_num = num_puzzles_requested;
                                         # num_puzzles_requested++;
-    lw      $t1, 0($t0)    
-    addi    $t1, $t1, 1
-    sw      $t1, 0($t0)
-    sub     $t1, $t1, 1
+    lw      $t1, 0($t5)    
+    addi    $t2, $t1, 1
+    sw      $t2, 0($t5)
 
-    la      $t0, puzzle_received
 not_recieved:
-    lb      $t2, 0($t0)
+    lb      $t2, 0($t3)
     beq     $t2, $zero, not_recieved 
 
-    move    $v0, $t1
+    move    $a0, $t1
+    jal     solve_puzzle
 
     jr      $ra
 
@@ -137,11 +124,6 @@ solve_puzzle:
     sw      $s0, 4($sp)
 
     move    $s0, $a0
-
-#    la      $a0, puzzle
-#    la      $a1, solution
-#    jal     fast_solve
-#    bne     $v0, $zero, submit_puzzle
 
     la      $t0, puzzle
     lw      $t1, 0($t0)                 # $t1 = num_rows
@@ -159,10 +141,10 @@ solve_puzzle:
     li      $a2, 0
     li      $a3, 0
     jal     solve
-    
-submit_puzzle: 
-    move    $t0, $v0 
-    
+
+submit_puzzle:
+    move    $t0, $v0
+
     sw      $s0, CURRENT_PUZZLE
 
     la      $t1, solution
@@ -176,7 +158,7 @@ submit_puzzle:
     lw      $s0, 4($sp)
     add     $sp, $sp, 8
 
-    jr $ra
+    jr      $ra
 
 ### Will need to be changed later to match code and requirments
 ### interrupt handler
@@ -681,4 +663,294 @@ get_tile:
 
 test_map:
     
+### spots enemy trails while driving, then stops to smudge them (hopefully this works) 
+
+.text 
+# watch -> if enemy trail is close and we are not deep into our own loop, stop at the next tile 
+
+watch: 
+    sub     $sp, $sp, 4
+    sw      $ra, 0($sp) 
+    lw      $t0, TRAIL_LENGTH
+    sw      $t0, own_len 
+    lw      $t0, plan_kind 
+    beq     $t0, KIND_ESCAPE, wt_ret 
+    
+    # our tile right now
+
+    lw      $t0, TIMER 
+    lw      $t1, seg_t0 
+    sub     $t0, $t0, $t1 
+    div     $t0, $t0, 1000
+    lw      $t1, seg_vx 
+
+    mul     $t1, $t1, $t0 
+    lw      $a2, seg_sx 
+
+    add     $a2, $a2, $t1 
+    div     $a2, $a2, 10 
+    lw      $t1, seg_vy 
+
+    mul     $t1, $t1, $t0 
+    lw      $a3, seg_sy 
+
+    add     $a3, $a3, $t1 
+    div     $a3, $a3, 10 
+
+    # enemy bot tile -> far away currently 
+
+    li      $a0, -1000 
+    li      $a1, -1000 
+    lw      $t0, OTHER_X 
+
+    blt     $t0, $zero, wt_scan 
+    div     $a0, $t0, 10 
+    lw      $t0, OTHER_Y 
+    div     $a1, $t0, 10 
+
+# enemy trail size and nearest tile 
+
+wt_scan: 
+    la      $t0, field 
+    sw      $t0, SEARCH_FIELD
+    li      $v0, 0 
+    li      $v1, 999 
+    li      $t6, 999 
+    li      $t9, 0x0c0c0c0c 
+    li      $t1, 0 
+
+# if there is four tiles with no trail -> skip 
+
+wt_w: 
+    lw      $t3, 0($t0) 
+    and     $t3, $t3, $t9 
+    bne     $t3, $zero, wt_bytes 
+    addi    $t0, $t0, 4 
+    addi    $t1, $t1, 4 
+    blt     $t1, 900, wt_w 
+    j       wt_done
+
+wt_bytes: 
+    li      $t8, 4 
+
+wt_b: 
+    lbu     $t3, 0($t0) 
+    andi    $t3, $t3, 0x0c 
+    beq     $t3, $zero, wt_next 
+    li      $t2, 30 
+    div     $t1, $t2 
+    mflo    $t5 
+    mfhi    $t4 
+    
+    beq     $t3, 4, wt_mine 
+    bne     $t3, 8, wt_next 
+    addi    $v0, $v0, 1 
+    sub     $t4, $t4, $a2 
+    abs     $t4, $t4 
+    sub     $t5, $t5, $a3 
+    abs     $t5, $t5 
+    add     $t4, $t4, $t5 
+    bge     $t4, $v1, wt_next 
+    move    $v1, $t4 
+    j       wt_next 
+
+wt_mine: 
+    sub     $t4, $t4, $a0 
+    abs     $t4, $t4 
+    sub     $t5, $t5, $a1 
+    abs     $t5, $t5 
+    add     $t4, $t4, $t5 
+    bge     $t4, $t6, wt_next 
+    move    $t6, $t4
+
+wt_next: 
+    addi    $t0, $t0, 1 
+    addi    $t1, $t1, 1 
+    addi    $t8, $t8, -1 
+    bgtz    $t8, wt_b 
+    blt     $t1, 900, wt_w 
+
+wt_done: 
+    sw      $v0, w_cnt 
+    sw      $v1, w_dmin 
+    sw      $t6, threat_d 
+    
+    li      $t0, THREAT 
+    beq     $t0, $zero, wt_hunts 
+    lw      $t0, plan_kind 
+    bne     $t0, KIND_LOOP, wt_hunts 
+    
+    lw      $t0, own_len 
+    blt     $t0, THREAT_MIN, wt_hunts 
+    bgt     $t6, THREAT_DIST, wt_hunts 
+
+    # Tiles left on our path 
+
+    lw      $t0, wp_i 
+    lw      $t1, wp_n 
+    sll     $t2, $t0, 2 
+    lw      $t3, wp_x($t2) 
+    lw      $t4, wp_y($t2) 
+    sub     $t5, $t3, $a2 
+    abs     $t5, $t5 
+    sub     $t7, $t4, $a3 
+    abs     $t7, $t7 
+    add     $t8, $t5, $t7 
+
+wt_left:
+    addi    $t0, $t0, 1 
+    bge     $t0, $t1, wt_left_done 
+    sll     $t2, $t0, 2 
+    lw      $t5, wp_x($t2) 
+    lw      $t7, wp_y($t2) 
+    sub     $t9, $t5, $t3 
+    abs     $t9, $t9 
+    add     $t8, $t8, $t9 
+    sub     $t9, $t7, $t4 
+    abs     $t9, $t9 
+    add     $t8, $t8, $t9 
+    
+    move    $t3, $t5 
+    move    $t4, $t7 
+    j       wt_left 
+
+wt_left_done: 
+    lw      $t6, threat_d 
+    ble     $t8, $t6, wt_hunts 
+    jal     stop_next 
+    j       wt_ret 
+
+wt_hunts: 
+    lw      $t0, watch_now 
+    beq     $t0, $zero, wt_ret 
+    lw      $v0, w_cnt 
+    lw      $v1, w_dmin
+    lw      $t0, plan_kind 
+    bne     $t0, KIND_HUNT, wt_cut 
+
+    bne     $v0, $zero, wt_ret 
+    jal     stop_next
+    j       wt_ret 
+
+wt_cut: 
+    beq     $v0, $zero, wt_clear 
+    blt     $v0, HUNT_MIN, wt_far 
+    bgt     $v1, WATCH_REACH, wt_far 
+
+    # mid loop (only) for big enemy trail 
+
+    lw      $t0, own_len 
+    ble     $t0, OWN_MAX, wt_go 
+    blt     $v0, BIG_TRAIL, wt_ret 
+    j       wt_go 
+
+# wt_far -> this is for any far trails 
+
+wt_far: 
+    li      $t0, FAR_HUNT 
+    beq     $t0, $zero, wt_ret 
+    blt     $v0, FAR_MIN, wt_ret 
+    bgt     $v1, FAR_DIST, wt_ret 
+    lw      $t0, own_len 
+    bne     $t0, $zero, wt_ret 
+    lw      $t0, far_block 
+    blt     $v0, $t0, wt_ret 
+
+wt_go: 
+    jal     stop_next 
+    li      $t0, 1 
+    sw      $t0, hunt_boost 
+    j       wt_ret 
+
+wt_clear: 
+    sw      $zero, far_block 
+
+wt_ret: 
+    lw      $ra, 0($sp) 
+    add     $sp, $sp, 4 
+    jr      $ra
+
+# stop_next -> end the path at the next tile center that we reach 
+
+stop_next: 
+    lw      $t0, TIMER 
+    addi    $t0, $t0, 1000 
+    lw      $t1, seg_t0
+    sub     $t2, $t0, $t1 
+    div     $t2, $t2, 10000 
+    addi    $t2, $t2, 1 
+    mul     $t3, $t2, 10000 
+    add     $t3, $t3, $t1 
+    lw      $t4, wp_i 
+
+    addi    $t5, $t4, 1 
+    sw      $t5, wp_n 
+    lw      $t5, seg_arr 
+
+    bge     $t3, $t5, sn_keep 
+    sw      $t3, seg_arr 
+
+    mul     $t6, $t2, 10 
+    lw      $t7, seg_vx 
+    mul     $t7, $t7, $t6 
+    lw      $t8, seg_sx 
+
+    add     $t8, $t8, $t7 
+    sw      $t8, cur_x 
+    div     $t8, $t8, 10 
+    lw      $t7, seg_vy 
+    mul     $t7, $t7, $t6 
+    lw      $t9, seg_sy 
+    add     $t9, $t9, $t7 
+    sw      $t9, cur_y 
+
+    div     $t9, $t9, 10 
+    sll     $t4, $t4, 2
+    sw      $t8, wp_x($t4) 
+    sw      $t9, wp_y($t4) 
+
+sn_keep: 
+    sw $zero, plan_kind 
+    jr $ra 
+
+path_done: 
+    lw      $t0, plan_kind 
+    bne     $t0, KIND_LOOP, pd_clear 
+    lw      $t1, TRAIL_LENGTH
+    bne     $t1, $zero, pd_clear 
+    lw      $t1, careful 
+    blez    $t1, pd_care
+    addi    $t1, $t1, -1 
+    sw      $t1, careful
+
+pd_care: 
+    lw      $t1, danger_n 
+    blez    $t1, pd_danger 
+    addi    $t1, $t1, -1 
+    sw      $t1, danger_n 
+
+pd_danger:
+    lw      $t1, plan_full
+    beq     $t1, $zero, pd_grow
+
+    # loop becomes our new rectangle
+
+    lw      $t1, plan_x0
+    sw      $t1, rx0
+    lw      $t1, plan_y0
+    sw      $t1, ry0
+    lw      $t1, plan_x1
+    sw      $t1, rx1
+    lw      $t1, plan_y1
+    sw      $t1, ry1
+pd_grow:
+    lw      $t1, max_trail
+    addi    $t1, $t1, 2
+    ble     $t1, MAX_TRAIL, pd_keep
+    li      $t1, MAX_TRAIL
+pd_keep:
+    sw      $t1, max_trail
+pd_clear:
+    sw      $zero, plan_kind
+    jr      $ra
 
