@@ -75,7 +75,7 @@ main:
 
     # YOUR CODE GOES HERE
 
-    jal     brain_init
+    # jal     brain_init
     # runs in timer interrupt
     lw      $t0, TIMER 
     add     $t0, $t0, 200 
@@ -91,37 +91,24 @@ puzzle_limit:
     j       puzzle_limit
 
 puzzle_chain:
-    sub     $sp, $sp, 4
-    sw      $ra, 0($sp)
 
-    jal     request_puzzle
-    move    $a0, $v0
-    jal     solve_puzzle
-
-    lw      $ra, 0($sp)
-    add     $sp, $sp, 4
-
-    jr      $ra
-
-request_puzzle:
-    la      $t0, puzzle_received
-    sb      $zero, 0($t0)               # Puzzle Recieved = false
+    la      $t3, puzzle_received
+    sb      $zero, 0($t3)               # Puzzle Recieved = false
     la      $t0, puzzle
     sw      $t0, REQUEST_PUZZLE
 
-    la      $t0, num_puzzles_requested  # int puzzle_num = num_puzzles_requested;
+    la      $t5, num_puzzles_requested  # int puzzle_num = num_puzzles_requested;
                                         # num_puzzles_requested++;
-    lw      $t1, 0($t0)    
-    addi    $t1, $t1, 1
-    sw      $t1, 0($t0)
-    sub     $t1, $t1, 1
+    lw      $t1, 0($t5)    
+    addi    $t2, $t1, 1
+    sw      $t2, 0($t5)
 
-    la      $t0, puzzle_received
 not_recieved:
-    lb      $t2, 0($t0)
+    lb      $t2, 0($t3)
     beq     $t2, $zero, not_recieved 
 
-    move    $v0, $t1
+    move    $a0, $t1
+    jal     solve_puzzle
 
     jr      $ra
 
@@ -131,11 +118,6 @@ solve_puzzle:
     sw      $s0, 4($sp)
 
     move    $s0, $a0
-
-    la      $a0, puzzle
-    la      $a1, solution
-    jal     fast_solve
-    bne     $v0, $zero, submit_puzzle
 
     la      $t0, puzzle
     lw      $t1, 0($t0)                 # $t1 = num_rows
@@ -153,10 +135,10 @@ solve_puzzle:
     li      $a2, 0
     li      $a3, 0
     jal     solve
-    
-submit_puzzle: 
-    move    $t0, $v0 
-    
+
+submit_puzzle:
+    move    $t0, $v0
+
     sw      $s0, CURRENT_PUZZLE
 
     la      $t1, solution
@@ -170,7 +152,7 @@ submit_puzzle:
     lw      $s0, 4($sp)
     add     $sp, $sp, 8
 
-    jr $ra
+    jr      $ra
 
 ### Will need to be changed later to match code and requirments
 ### interrupt handler
