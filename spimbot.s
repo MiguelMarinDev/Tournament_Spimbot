@@ -75,10 +75,20 @@ main:
 
     # YOUR CODE GOES HERE
 
+    jal     brain_init
+    # runs in timer interrupt
+    lw      $t0, TIMER 
+    add     $t0, $t0, 200 
+    sw      $t0, TIMER 
 
 loop:
-    jal puzzle_chain
+    lw      $t0, num_puzzles_requested
+    bge     $t0, 1990, puzzle_limit
+    jal     puzzle_chain
     j       loop
+
+puzzle_limit: 
+    j       puzzle_limit
 
 puzzle_chain:
     sub     $sp, $sp, 4
@@ -122,6 +132,11 @@ solve_puzzle:
 
     move    $s0, $a0
 
+    la      $a0, puzzle
+    la      $a1, solution
+    jal     fast_solve
+    bne     $v0, $zero, submit_puzzle
+
     la      $t0, puzzle
     lw      $t1, 0($t0)                 # $t1 = num_rows
     lw      $t2, 4($t0)                 # $t2 = num_cols
@@ -138,8 +153,10 @@ solve_puzzle:
     li      $a2, 0
     li      $a3, 0
     jal     solve
-    move    $t0, $v0                    # $t0 = got_sol
-
+    
+submit_puzzle: 
+    move    $t0, $v0 
+    
     sw      $s0, CURRENT_PUZZLE
 
     la      $t1, solution
@@ -155,6 +172,7 @@ solve_puzzle:
 
     jr $ra
 
+### Will need to be changed later to match code and requirments
 ### interrupt handler
 .kdata
 chunk_ih:                .space 40
@@ -574,3 +592,64 @@ solve_return:
     lw      $s7, 32($sp)
     add     $sp, $sp, 36
     jr      $ra
+
+# bot settings -> very important -> keep consistant variable names pls 
+
+
+HUNT        = 1         # smudges enemy trails near us 
+MAX_TRAIL   = 40        # longest one loop may use (adjust later if needed) 
+MIN_TRAIL   = 14        # most likely needs adjusting
+HUNT_MIN    = 5         # enemy trail worth chasing 
+HUNT_DIST   = 8         
+RISK_DIV    = 48        
+CAREFUL     = 0         # 1 = afer smudge -> trails must be shorter than enemy distance
+SAFE_GAP    = 2
+DEPTH_MAX   = 12 
+PAIR_MAX    = 9         # deepest corner strip 
+PAIR_STEP   = 1
+OVERHEAD    = 6 
+PAINT_SPARE = 1         # (Next 4 values will probably need to be adjusted when testing)
+WAIT_CYCLES = 20000     # retry delay when spimbot is idle 
+WATCH       = 1         # 1 = check for enemy trail while moving 
+WATCH_CYCLE = 25000     # cycles between watch checks 
+WATCH_ROOM  = 30000     # skip the check when close to a turn  
+WATCH_REACH = 12        # enemy trail this close in tiles gets cut (adjust if needed)
+OWN_MAX     = 2 
+BIG_TRAIL   = 99        # enemy trail this long gets cut even mid loop
+SWING       = 1 
+SWING_SAFE  = 0 
+CALM_AFTER  = 4
+SOFT_RISK   = 0         # cost per tile a loop is closer to the enemy than its length
+EDGE_BONUS  = 0         # extra tiles for the first loop that reaches a map edge
+BASE_RAID   = 1         # 1 = loops may surround the enemy base (cuts all their land off)
+RAID_EXTRA  = 20        # extra trail allowed for a loop around the enemy base
+RAID_LOSS   = 1         # 1 = also count the enemy land a raid cuts off outside the loop
+FAR_HUNT    = 1
+FAR_DIST    = 30 
+FAR_MIN     = 3 
+FAR_RETRY   = 6 
+REGROW      = 1
+CARE_LOOPS  = 0 
+THREAT      = 0         # 1 = cut a loop short when the enemy bot gets near our trail
+THREAT_DIST = 7         # enemy this close (tiles) to our trail is a threat
+THREAT_MIN  = 4         # only for trails at least this long
+BODY        = 1         # 1 = plan around the enemy bot and the tiles next to it
+DANGER_LOOP = 2 
+DANGER_PAD  = 1
+PAINT_SLACK = 2         # a loop may be this many tiles longer than our paint
+CARE_CALM   = 0         # 1 = once the enemy hunts us, loops must finish before it can reach them
+
+### Constants 
+
+MARGIN          = 400 
+WP_MAX          = 120 
+KIND_NONE       = 0 
+KIND_LOOP       = 1 
+KIND_ESCAPE     = 2 
+KIND_HUNT       = 3 
+MODE_TRANSIT    = 0 
+MODE_ESCAPE     = 1 
+MODE_HUNT       = 2 
+MODE_ANY        = 3
+MODE_FAR        = 4 
+MODE_HOME       = 5
