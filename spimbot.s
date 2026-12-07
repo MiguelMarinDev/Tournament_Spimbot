@@ -56,6 +56,8 @@ solution:                .space 256
 puzzle_received:         .byte 0
 .align 2
 num_puzzles_requested:   .word 0
+.align 2
+field_map: .space 900
 
 .text
 main:
@@ -86,6 +88,10 @@ loop:
     bge     $t0, 1990, puzzle_limit
     jal     puzzle_chain
     j       loop
+
+brain_init:
+    # Code to run before movement
+
 
 puzzle_limit: 
     j       puzzle_limit
@@ -636,6 +642,27 @@ MODE_ANY        = 3
 MODE_FAR        = 4 
 MODE_HOME       = 5
 
+
+## territory planning, jeffrey
+read_map:
+    la      $t0, field_map
+    sw      $t0, SEARCH_FIELD
+    jr      $ra
+
+## Variables for x y pos
+# $a0 = x (cols)
+# $a1 = y (rows)
+
+get_tile:
+    mul     $t0, $a1, 30
+    add     $t0, $t0, $a0
+    la      $t1, field_map
+    add     $t0, $t0, $t1
+    lbu     $v0, 0($t0)
+    jr      $ra
+
+test_map:
+    
 ### spots enemy trails while driving, then stops to smudge them (hopefully this works) 
 
 .text 
