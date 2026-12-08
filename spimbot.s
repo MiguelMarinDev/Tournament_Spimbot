@@ -664,9 +664,54 @@ get_tile:
     jr      $ra
 
 test_map:
-    # Temp holder 
-    jr      $ra 
+    sub     $sp, $sp, 4
+    sw      $ra, 0($sp)
+    jal     read_map
+
+    lw      $t0, BOT_X
+    div     $a0, $t0, 10
+
+    lw      $t1, BOT_Y
+    div     $a1, $t1, 10
+
+
+    jal     is_valid_tile
+    sw      $v0, PRINT_HEX
+
+    lw      $ra, 0($sp)
+    add     $sp, $sp, 4
+    jr      $ra
+
+is_valid_tile:
+    sub     $sp, $sp, 4
+    sw      $ra, 0($sp)
+if:
+    bge     $a0, 30, invalid_title
+    blt     $a0, $0, invalid_title
+    bge     $a1, 30, invalid_title
+    blt     $a1, $0, invalid_title
+
+    jal get_tile
+    andi    $t0, $v0, 0x23
+    andi    $t1, $v0, 0x10
+
+    #checks if its a wall 
+    bne     $t1, $0, invalid_title
     
+    # checks if its the enemy base
+    beq     $t0, 0x22, invalid_title
+    li      $v0, 1
+    j restore_stack
+
+
+invalid_title:
+    li $v0, 0
+    
+restore_stack:
+    lw     $ra, 0($sp)
+    add    $sp, $sp, 4
+    jr     $ra
+
 ### spots enemy trails while driving, then stops to smudge them (hopefully this works) 
 
 .text 
