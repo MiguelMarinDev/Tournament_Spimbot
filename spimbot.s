@@ -369,77 +369,72 @@ toggle_light:
     lw      $t1, 4($a2)
     lw      $t2, 8($a2)
 
-    addi    $t3, $a2, 12
+    addiu   $t3, $a2, 12
 
     mul     $t4, $a0, $t1
-    add     $t4, $t4, $a1
-    add     $t5, $t3, $t4
+    addu    $t4, $t4, $a1
+    addu    $t5, $t3, $t4
 
     lbu     $t6, 0($t5)
-    add     $t6, $t6, $a3
-    rem     $t6, $t6, $t2
+    addu    $t6, $t6, $a3
+    blt     $t6, $t2, center_mod
+    subu    $t6, $t6, $t2
+center_mod:
     sb      $t6, 0($t5)
 
     slt     $t8, $zero, $a0
     beq     $t8, $zero, skip_up
 
-    addi    $t9, $a0, -1
-    mul     $t4, $t9, $t1
-    add     $t4, $t4, $a1
-    add     $t5, $t3, $t4
-
-    lbu     $t6, 0($t5)
-    add     $t6, $t6, $a3
-    rem     $t6, $t6, $t2
-    sb      $t6, 0($t5)
+    subu    $t7, $t5, $t1
+    lbu     $t6, 0($t7)
+    addu    $t6, $t6, $a3
+    blt     $t6, $t2, up_mod
+    subu    $t6, $t6, $t2
+up_mod:
+    sb      $t6, 0($t7)
 
 skip_up:
     slt     $t8, $zero, $a1
     beq     $t8, $zero, skip_left
 
-    addi    $t9, $a1, -1
-    mul     $t4, $a0, $t1
-    add     $t4, $t4, $t9
-    add     $t5, $t3, $t4
+    lbu     $t6, -1($t5)
+    addu    $t6, $t6, $a3
+    blt     $t6, $t2, left_mod
+    subu    $t6, $t6, $t2
+left_mod:
+    sb      $t6, -1($t5)
 
-    lbu     $t6, 0($t5)
-    add     $t6, $t6, $a3
-    rem     $t6, $t6, $t2
-    sb      $t6, 0($t5)
 skip_left:
-    addi    $t9, $t0, -1
+    addiu   $t9, $t0, -1
     slt     $t8, $a0, $t9
     beq     $t8, $zero, skip_down
 
-    addi    $t9, $a0, 1
-    mul     $t4, $t9, $t1
-    add     $t4, $t4, $a1
-    add     $t5, $t3, $t4
+    addu    $t7, $t5, $t1
+    lbu     $t6, 0($t7)
+    addu    $t6, $t6, $a3
+    blt     $t6, $t2, down_mod
+    subu    $t6, $t6, $t2
+down_mod:
+    sb      $t6, 0($t7)
 
-    lbu     $t6, 0($t5)
-    add     $t6, $t6, $a3
-    rem     $t6, $t6, $t2
-    sb      $t6, 0($t5)
 skip_down:
-    addi    $t9, $t1, -1
+    addiu   $t9, $t1, -1
     slt     $t8, $a1, $t9
     beq     $t8, $zero, toggle_done
 
-    addi    $t9, $a1, 1
-    mul     $t4, $a0, $t1
-    add     $t4, $t4, $t9
-    add     $t5, $t3, $t4
-
-    lbu     $t6, 0($t5)
-    add     $t6, $t6, $a3
-    rem     $t6, $t6, $t2
-    sb      $t6, 0($t5)
+    lbu     $t6, 1($t5)
+    addu    $t6, $t6, $a3
+    blt     $t6, $t2, right_mod
+    subu    $t6, $t6, $t2
+right_mod:
+    sb      $t6, 1($t5)
 
 toggle_done:
     jr      $ra
 
 # solve($a0 puzzle, $a1 solution, $a2 row, $a3 column): $v0 = success.
 # Search the first row, chase lights below it, and undo failed branches.
+
 solve:
 
     sub     $sp, $sp, 36
