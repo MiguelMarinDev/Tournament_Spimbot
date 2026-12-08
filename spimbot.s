@@ -1481,3 +1481,136 @@ arm_timer:
 at_set:
     sw      $t0, TIMER
     jr      $ra
+
+brain_plan:
+    jr      $ra
+
+### bot memory (maps, plans, path search)
+.data
+.align 2
+fs_work:                 .space 256
+fs_mat:                  .space 64
+fs_x:                    .space 8
+fs_res0:                 .space 8
+fs_piv:                  .space 8
+base_tx:                 .word 0
+base_ty:                 .word 0
+obase_tx:                .word 0
+obase_ty:                .word 0
+rx0:                     .word 0
+ry0:                     .word 0
+rx1:                     .word 0
+ry1:                     .word 0
+cur_x:                   .word 0
+cur_y:                   .word 0
+cur_tx:                  .word 0
+cur_ty:                  .word 0
+synced:                  .word 1
+drive_on:                .word 0
+seg_arr:                 .word 0
+seg_len:                 .word 0
+seg_t0:                  .word 0
+seg_sx:                  .word 0
+seg_sy:                  .word 0
+seg_vx:                  .word 0
+seg_vy:                  .word 0
+far_block:               .word 0
+w_cnt:                   .word 0
+danger_x:                .word -100, -100, -100, -100
+danger_y:                .word -100, -100, -100, -100
+danger_i:                .word 0
+danger_n:                .word 0
+w_dmin:                  .word 0
+threat_d:                .word 0
+hunt_boost:              .word 0
+own_len:                 .word 0
+edge_done:               .word 0
+watch_now:               .word 0
+swing_now:               .word 0
+smudges:                 .word 0
+opp_here:                .word 0
+c_odist:                 .word 0
+max_trail:               .word 0
+plan_kind:               .word 0
+plan_full:               .word 0
+plan_x0:                 .word 0
+plan_y0:                 .word 0
+plan_x1:                 .word 0
+plan_y1:                 .word 0
+paint_now:               .word 0
+best_score:              .word 0
+best_full:               .word 0
+best_n:                  .word 0
+best_x0:                 .word 0
+best_y0:                 .word 0
+best_x1:                 .word 0
+best_y1:                 .word 0
+best_wx:                 .space 32
+best_wy:                 .space 32
+s_lo:                    .word 0
+s_hi:                    .word 0
+s_astep:                 .word 0
+s_ostep:                 .word 0
+s_line0:                 .word 0
+s_maxk:                  .word 0
+sfree:                   .space 120
+wait_now:                .word 0
+careful:                 .word 0
+wall_bonks:              .word 0
+halo_always:             .word 0
+force_plain:             .word 0
+opp_trail_n:             .word 0
+c_area:                  .word 0
+c_gain:                  .word 0
+c_raid:                  .word 0
+opp_land:                .word 0
+c_oin:                   .word 0
+opp_on:                  .word 0
+opp_tx:                  .word 0
+opp_ty:                  .word 0
+c_first:                 .word 0
+c_len:                   .word 0
+c_ext:                   .word 0, 0, 0, 0
+c_full:                  .word 0
+c_rev:                   .word 0
+c_plen:                  .word 0
+c_den:                   .word 0
+c_cost:                  .word 0
+qx0:                     .word 0
+qy0:                     .word 0
+qx1:                     .word 0
+qy1:                     .word 0
+tx0:                     .word 0
+ty0:                     .word 0
+tx1:                     .word 0
+ty1:                     .word 0
+cw_n:                    .word 0
+cw_x:                    .space 32
+cw_y:                    .space 32
+wp_n:                    .word 0
+wp_i:                    .word 0
+wp_x:                    .space 480
+wp_y:                    .space 480
+bfs_srcp:                .word 0
+bfs_len:                 .word 0
+bstamp:                  .word 0
+pf_buf:                  .space 3600
+ctab:                    .space 1024
+pfx_tab:                 .space 3844
+field:                   .space 900
+blk:                     .space 900
+pas:                     .space 900
+.align 2
+bfs_base:
+pfield:                  .space 1024
+ppas:                    .space 1024
+bvis:                    .space 1024
+bdist:                   .space 2048
+bpar:                    .space 2048
+bq:                      .space 2048
+
+
+modetab:                 .space 1536
+.align 2
+kstack:                  .space 2048
+kstack_top:              .word 0
