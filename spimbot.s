@@ -603,6 +603,9 @@ WATCH_ROOM  = 30000     # skip the check when close to a turn
 WATCH_REACH = 12        # enemy trail this close in tiles gets cut (adjust if needed)
 OWN_MAX     = 2 
 BIG_TRAIL   = 99        # enemy trail this long gets cut even mid loop
+# Edit after qualification 
+LONG_TRAIL  = 40        # enemy trail this long is worth a long chase
+LONG_REACH  = 30        # how far we go to cut a long enemy trail
 SWING       = 1 
 SWING_SAFE  = 0 
 CALM_AFTER  = 4
@@ -989,6 +992,11 @@ wt_hunts:
 wt_cut: 
     beq     $v0, $zero, wt_clear 
     blt     $v0, HUNT_MIN, wt_far 
+
+    # Edit after qualification 
+
+    # long enemy trail -> go cut it even mid loop
+    bge     $v0, LONG_TRAIL, wt_long
     bgt     $v1, WATCH_REACH, wt_far 
 
     # mid loop (only) for big enemy trail 
@@ -1009,6 +1017,12 @@ wt_far:
     bne     $t0, $zero, wt_ret 
     lw      $t0, far_block 
     blt     $v0, $t0, wt_ret 
+
+# Edit after qualification 
+wt_long:
+    bgt     $v1, LONG_REACH, wt_ret
+    lw      $t0, far_block
+    blt     $v0, $t0, wt_ret
 
 wt_go: 
     jal     stop_next 
@@ -3244,6 +3258,12 @@ try_hunt:
     lw      $t2, opp_trail_n
     li      $v0, 0
     blt     $t2, HUNT_MIN, th_ret
+    # Edit after qualification 
+    # long enemy trail -> chase it from further away
+    blt     $t2, LONG_TRAIL, th_go
+    li      $a1, LONG_REACH
+
+th_go:
     li      $a0, MODE_HUNT
     jal     bfs
     blt     $v0, $zero, th_no
@@ -3262,6 +3282,14 @@ try_hunt:
 
 th_no:
     li      $v0, 0
+# Edit after qualification 
+# cant reach a long trail -> wait until it grows
+    lw      $t2, opp_trail_n
+    blt     $t2, LONG_TRAIL, th_none
+    addi    $t2, $t2, FAR_RETRY
+    sw      $t2, far_block
+
+th_none:
 
 th_ret:
     lw      $ra, 0($sp)
