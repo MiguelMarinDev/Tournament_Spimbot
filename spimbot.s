@@ -303,11 +303,13 @@ done:
 #    jr      $ra
 
 # zero_board($a0 rows, $a1 columns, $a2 solution).
+# new zero board by overwritting using words miguel
+
 zero_board:
     mul     $t0, $a0, $a1          # total bytes = rows * cols
     blez    $t0, zero_done  
 
-    move    $t1, $a2               # ptr = solution
+    move    $t1, $a2               # t1 = solution
     srl     $t2, $t0, 2            # word_count = total / 4
     beqz    $t2, zero_tail         # if the puzzle doesn't even make up a byte then zero out the trailing entries
 
@@ -363,7 +365,85 @@ all_zero:
     li      $v0, 1
     jr      $ra
 
+# old toggle_light($a0 row, $a1 column, $a2 puzzle, $a3 actions).
+#toggle_light:
+#    lw      $t0, 0($a2)
+#    lw      $t1, 4($a2)
+#    lw      $t2, 8($a2)
+
+#    addiu   $t3, $a2, 12
+
+#    mul     $t4, $a0, $t1
+#    addu    $t4, $t4, $a1
+#    addu    $t5, $t3, $t4
+
+#    lbu     $t6, 0($t5)
+#    addu    $t6, $t6, $a3
+
+#    rem     $t6, $t6, $t2
+#    sb      $t6, 0($t5)
+
+#    slt     $t8, $zero, $a0
+#   beq     $t8, $zero, skip_up
+
+#    addi    $t9, $a0, -1
+#    mul     $t4, $t9, $t1
+#    add     $t4, $t4, $a1
+#    add     $t5, $t3, $t4
+
+#    lbu     $t6, 0($t5)
+#    add     $t6, $t6, $a3
+#    rem     $t6, $t6, $t2
+#    sb      $t6, 0($t5)
+
+#skip_up:
+#    slt     $t8, $zero, $a1
+#    beq     $t8, $zero, skip_left
+
+#    addi    $t9, $a1, -1
+#    mul     $t4, $a0, $t1
+#    add     $t4, $t4, $t9
+#    add     $t5, $t3, $t4
+
+#    lbu     $t6, 0($t5)
+#    add     $t6, $t6, $a3
+#    rem     $t6, $t6, $t2
+#    sb      $t6, 0($t5)
+#skip_left:
+#    addi    $t9, $t0, -1
+#    slt     $t8, $a0, $t9
+#    beq     $t8, $zero, skip_down
+
+#    addi    $t9, $a0, 1
+#    mul     $t4, $t9, $t1
+#    add     $t4, $t4, $a1
+#    add     $t5, $t3, $t4
+
+#    lbu     $t6, 0($t5)
+#    add     $t6, $t6, $a3
+#    rem     $t6, $t6, $t2
+#    sb      $t6, 0($t5)
+#skip_down:
+#    addi    $t9, $t1, -1
+#    slt     $t8, $a1, $t9
+#    beq     $t8, $zero, toggle_done
+
+#    addi    $t9, $a1, 1
+#    mul     $t4, $a0, $t1
+#    add     $t4, $t4, $t9
+#    add     $t5, $t3, $t4
+
+#    lbu     $t6, 0($t5)
+#    add     $t6, $t6, $a3
+#    rem     $t6, $t6, $t2
+#    sb      $t6, 0($t5)
+
+#toggle_done:
+#    jr      $ra
+
 # toggle_light($a0 row, $a1 column, $a2 puzzle, $a3 actions).
+# toggle light without using remainder instruction and using conditional subtraction miguel
+
 toggle_light:
     lw      $t0, 0($a2)
     lw      $t1, 4($a2)
