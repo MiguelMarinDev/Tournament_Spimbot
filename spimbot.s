@@ -1256,4 +1256,228 @@ bb_desync:
 bb_ret:
     jr      $ra
 
+### steering / movement 
+.text 
+steer_start: 
+    sub     $sp, $sp, 4 
+    sw      $ra, 0($sp) 
+    sw      $zero, wp_i 
+    lw      $t0, synced 
+    bne     $t0, $zero, st_go 
+    lw      $t0, BOT_X 
+    sw      $t0, cur_x 
+    lw      $t0, BOT_Y 
+    sw      $t0, cur_y 
 
+st_go: 
+    lw      $a0, TIMER 
+    add     $a0, $a0, 300          # open to change
+    li      $a1, 0 
+    jal     steer_go 
+
+    lw      $ra, 0($sp) 
+    add     $sp, $sp, 4 
+    jr      $ra 
+
+steer_step: 
+    sub     $sp, $sp, 4 
+    sw      $ra, 0($sp) 
+    lw      $t0, TIMER 
+    lw      $t1, seg_arr 
+    sub     $t2, $t1, MARGIN 
+    sub     $t1, $t2, 200         # open to change 
+    bge     $t0, $t1, ss_turn 
+    lw      $t0, watch_now 
+    ori     $t0, $t0, THREAT 
+    beq     $t0, $zero, ss_rearm 
+    jal     watch 
+
+ss_rearm: 
+    jal     arm_timer 
+    j       ss_ret 
+
+ss_turn: 
+    lw      $a0, seg_arr 
+    li      $a1, 1 
+    jal     steer_go 
+    bne     $v0, $zero, ss_ret 
+
+    jal     path_done   
+
+    jal     brain_plan 
+
+ss_ret: 
+    lw      $ra, 0($sp) 
+    add     $sp, $sp, 4 
+    jr      $ra
+
+steer_go:
+    sub     $sp, $sp, 12
+    sw      $ra, 0($sp)
+    sw      $s0, 4($sp)
+    sw      $s1, 8($sp)
+    move    $s0, $a0
+    move    $s1, $a1
+
+sg_loop:
+    lw      $t0, wp_i
+    lw      $t1, wp_n
+    bge     $t0, $t1, sg_end
+
+    sll     $t2, $t0, 2
+    lw      $t3, wp_x($t2)
+    lw      $t4, wp_y($t2)
+    mul     $t3, $t3, 10
+    addi    $t3, $t3, 5
+    mul     $t4, $t4, 10
+    addi    $t4, $t4, 5
+    lw      $t5, cur_x
+    lw      $t6, cur_y
+    sub     $t7, $t3, $t5
+    sub     $t9, $t4, $t6
+    abs     $a2, $t7
+    abs     $a3, $t9
+    add     $t0, $a2, $a3
+    bne     $t0, $zero, sg_axis
+
+    lw      $t0, wp_i
+    addi    $t0, $t0, 1
+    sw      $t0, wp_i
+    j       sg_loop
+
+sg_axis:
+    # bigger offset first
+    bge     $a2, $a3, sg_x
+    move    $t7, $t9
+    j       sg_y
+
+sg_x:
+    sw      $t5, seg_sx
+    sw      $t6, seg_sy
+    sw      $zero, seg_vy
+    sw      $t3, cur_x
+    li      $t8, 0
+    li      $t9, 1
+    bgt     $t7, $zero, sg_xd
+
+    li      $t8, 180
+    li      $t9, -1
+    sub     $t7, $zero, $t7
+
+sg_xd:
+    sw      $t9, seg_vx
+    j       sg_go
+
+sg_y:
+    sw      $t5, seg_sx
+    sw      $t6, seg_sy
+    sw      $zero, seg_vx
+    sw      $t4, cur_y
+    li      $t8, 90
+    li      $t9, 1
+    bgt     $t7, $zero, sg_yd
+
+    li      $t8, 270
+    li      $t9, -1
+    sub     $t7, $zero, $t7
+
+sg_yd:
+    sw      $t9, seg_vy
+
+sg_go:
+    sw      $t7, seg_len
+    sw      $t8, ANGLE
+    beq     $s1, $zero, sg_start
+
+    # turn on the exact cycle -> likely to change
+
+    move    $a0, $s0
+    li      $a1, 1
+    li      $a2, ANGLE_CONTROL
+    jal     exact_store
+    j       sg_sched
+
+sg_start:
+    li      $t0, 1
+    sw      $t0, ANGLE_CONTROL
+    move    $a0, $s0
+    li      $a1, 10
+    li      $a2, VELOCITY
+    jal     exact_store
+
+sg_sched:
+    sw      $s0, seg_t0
+    lw      $t7, seg_len
+    mul     $t7, $t7, 1000
+    add     $t0, $s0, $t7
+    sw      $t0, seg_arr
+
+    jal     arm_timer
+    li      $t0, 1
+    sw      $t0, drive_on
+    li      $v0, 1
+    j       sg_ret
+
+sg_end:
+    beq     $s1, $zero, sg_still
+    move    $a0, $s0
+    li      $a1, 0
+    li      $a2, VELOCITY
+    jal     exact_store
+
+sg_still:
+    sw      $zero, drive_on
+    li      $v0, 0
+
+sg_ret:
+    lw      $ra, 0($sp)
+    lw      $s0, 4($sp)
+    lw      $s1, 8($sp)
+    add     $sp, $sp, 12
+    jr      $ra
+
+# exact_store -> $a0 cycle, $a1 value, $a2 address
+exact_store:
+    lui     $t6, 0xffff
+
+es_spin:
+    lw      $t0, 0x1c($t6)
+    subu    $t1, $a0, $t0
+    slti    $t3, $t1, 70
+    beq     $t3, $zero, es_spin
+    slti    $t3, $t1, 12
+    bne     $t3, $zero, es_late
+
+    andi    $t3, $t1, 1
+    addi    $t1, $t1, -10
+    srl     $t1, $t1, 1
+    beq     $t3, $zero, es_wait
+    nop
+
+# each loop burns 2 cycles
+es_wait:
+    addi    $t1, $t1, -1
+    bne     $t1, $zero, es_wait
+    sw      $a1, 0($a2)
+    jr      $ra
+
+es_late:
+    sw      $a1, 0($a2)
+    sw      $zero, synced
+    jr      $ra
+
+arm_timer:
+    lw      $t0, seg_arr
+    sub     $t0, $t0, MARGIN
+    lw      $t1, watch_now
+    ori     $t1, $t1, THREAT
+    beq     $t1, $zero, at_set
+    lw      $t1, TIMER
+    addi    $t1, $t1, WATCH_CYCLE
+    addi    $t2, $t1, WATCH_ROOM
+    bge     $t2, $t0, at_set
+    move    $t0, $t1
+
+at_set:
+    sw      $t0, TIMER
+    jr      $ra
