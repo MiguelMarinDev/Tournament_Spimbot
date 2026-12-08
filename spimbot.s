@@ -815,6 +815,114 @@ restore_stack:
     add    $sp, $sp, 4
     jr     $ra
 
+generate_rectangle:
+    sub     $sp, $sp, 24
+    sw      $ra, 0($sp)
+    sw      $s0, 4($sp)
+    sw      $s1, 8($sp)
+    sw      $s2, 12($sp)
+    sw      $s3, 16($sp)
+    sw      $s4, 20($sp)
+
+    jal     read_map
+
+    lw      $s0, rx1    # left
+    addi    $s1, $s0, 5 # right
+    lw      $s2, ry0    # top
+    lw      $s3, ry1    # bottom
+    move    $s4, $s0
+
+for_generate_rectangle:
+    bgt     $s4, $s1, forend_generate_rectangle
+    move $a0, $s4
+    move $a1, $s2
+    jal  is_valid_tile
+if_generate_rectangle:
+    beq $v0, $0, rectangle_invalid #will implement later
+    addi    $s4, $s4, 1
+    j       for_generate_rectangle
+forend_generate_rectangle:
+
+    move $s4, $s2
+for_generate_rectangle2:
+    bgt     $s4, $s3, forend_generate_rectangle2
+    move $a0, $s1
+    move $a1, $s4
+    jal  is_valid_tile
+if_generate_rectangle2:
+    beq $v0, $0, rectangle_invalid #will implement later
+    addi    $s4, $s4, 1
+    j       for_generate_rectangle2
+forend_generate_rectangle2:
+    
+
+    move $s4, $s1
+for_generate_rectangle3:
+    blt     $s4, $s0, forend_generate_rectangle3
+    move $a0, $s4
+    move $a1, $s3
+    jal  is_valid_tile
+
+if_generate_rectangle3:
+    beq $v0, $0, rectangle_invalid            #will implement later
+    addi    $s4, $s4, -1
+    j       for_generate_rectangle3
+forend_generate_rectangle3:
+
+    sub     $t0, $s1, $s0
+    sub     $t1, $s3, $s2
+    mul     $t2, $t0, 2
+    add     $t3, $t2, $t1
+
+    lw      $t4, NUM_PAINT
+    blt     $t4, $t3, rectangle_invalid
+
+    move    $a0, $s0
+    move    $a1, $s2
+    jal     get_tile
+    andi    $t0, $v0, 0x03
+    bne     $t0, 1, rectangle_invalid
+
+    move    $a0, $s0
+    move    $a1, $s3
+    jal     get_tile
+
+    andi    $t0, $v0, 0x03
+    bne     $t0, 1, rectangle_invalid  
+
+    sw      $s0, wp_x
+    sw      $s2, wp_y
+
+    sw      $s1, wp_x+4
+    sw      $s2, wp_y+4
+        
+    sw      $s1, wp_x+8
+    sw      $s3, wp_y+8
+
+    sw      $s0, wp_x+12
+    sw      $s3, wp_y+12
+
+    li      $t0, 4
+    sw      $t0, wp_n
+    sw      $0, wp_i
+
+    li      $v0, 1
+    j       restore_stack2
+
+rectangle_invalid:
+    li      $v0, 0
+
+restore_stack2:
+    lw      $ra, 0($sp)
+    lw      $s0, 4($sp)
+    lw      $s1, 8($sp)
+    lw      $s2, 12($sp)
+    lw      $s3, 16($sp)
+    lw      $s4, 20($sp)
+    add     $sp, $sp, 24
+
+    jr $ra
+
 ### spots enemy trails while driving, then stops to smudge them (hopefully this works) 
 
 .text 
