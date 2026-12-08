@@ -276,28 +276,56 @@ done:
 ### puzzle solver
 .text
 
+# Old zero board
+#zero_board:
+#    li      $t0, 0
+
+#row_loop:
+#    bge     $t0, $a0, zero_done
+#    li      $t1, 0
+
+#col_loop:
+#    bge     $t1, $a1, next_row_zero
+
+#    mul     $t2, $t0, $a1
+#    add     $t2, $t2, $t1
+#    add     $t3, $a2, $t2
+#    sb      $zero, 0($t3)
+
+#    addi    $t1, $t1, 1
+#    j       col_loop
+
+#next_row_zero:
+#    addi    $t0, $t0, 1
+#    j       row_loop
+
+#zero_done:
+#    jr      $ra
+
 # zero_board($a0 rows, $a1 columns, $a2 solution).
 zero_board:
-    li      $t0, 0
+    mul     $t0, $a0, $a1          # total bytes = rows * cols
+    blez    $t0, zero_done  
 
-row_loop:
-    bge     $t0, $a0, zero_done
-    li      $t1, 0
+    move    $t1, $a2               # ptr = solution
+    srl     $t2, $t0, 2            # word_count = total / 4
+    beqz    $t2, zero_tail         # if the puzzle doesn't even make up a byte then zero out the trailing entries
 
-col_loop:
-    bge     $t1, $a1, next_row_zero
+zero_words:
+    sw      $zero, 0($t1)          # reset to zeros for every full word
+    addiu   $t1, $t1, 4
+    addiu   $t2, $t2, -1
+    bgtz    $t2, zero_words
 
-    mul     $t2, $t0, $a1
-    add     $t2, $t2, $t1
-    add     $t3, $a2, $t2
-    sb      $zero, 0($t3)
+zero_tail:                         # check if there are any trailing entries that don't fit into a byte
+    andi    $t2, $t0, 3            # rem_bytes = total % 4
+    beqz    $t2, zero_done         
 
-    addi    $t1, $t1, 1
-    j       col_loop
-
-next_row_zero:
-    addi    $t0, $t0, 1
-    j       row_loop
+zero_bytes:                        # if there are trailing entries then zero them out
+    sb      $zero, 0($t1)           
+    addiu   $t1, $t1, 1
+    addiu   $t2, $t2, -1
+    bgtz    $t2, zero_bytes
 
 zero_done:
     jr      $ra
